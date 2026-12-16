@@ -2,7 +2,7 @@
 
 RSS と Atom のフィード（YouTube のチャンネルや、note、Zenn、はてなブログのブログなど）の新しい項目を、サイトのコレクションにコピーする EmDash プラグインです。テーマで記事と並べて表示できます。
 
-30分ごとにフィードを1つ読みます（30分ごとに次のフィードに移ります）。YouTube のショートは、設定でオンにしない限り入れません。新しい項目は1件ずつエントリーとして保存して公開します。公開するとコレクションのキャッシュが消えるので、キャッシュされたページにも次のアクセスから出ます。1回に保存するのは1件で、残りは次の回からです。フィードが読めないとき（YouTube のフィードは、数時間から数日のあいだ 404 を返すことがあります）は何も変えず、次の順番でもう一度読みます。管理画面で消した項目は、もう一度保存しません。
+30分ごとにフィードを1つ読みます（30分ごとに次のフィードに移ります）。YouTube のショートは、設定でオンにしない限り入れません。新しい項目は1件ずつエントリーとして保存して公開します。公開するとコレクションのキャッシュが消えるので、キャッシュされたページにも次のアクセスから出ます（Cloudflare では [Cloudflare でのキャッシュ](#cloudflare-でのキャッシュ) を見てください）。1回に保存するのは1件で、残りは次の回からです。フィードが読めないとき（YouTube のフィードは、数時間から数日のあいだ 404 を返すことがあります）は何も変えず、次の順番でもう一度読みます。管理画面で消した項目は、もう一度保存しません。
 
 このプラグインは項目を保存するだけです。サイトでどう見せるかはテーマで決めます。ほかのコレクションと同じように読み出してください。
 
@@ -75,6 +75,32 @@ emdash({
 ## 表示のしかた
 
 テーマでコレクションを読み出し、`posted_at` の新しい順に並べます。例は [英語の README](README.md#showing-the-items) にあります。`error` を確かめておくと、コレクションをまだ作っていないサイトでもページが壊れません。
+
+## Cloudflare でのキャッシュ
+
+Cloudflare では、cron で公開したときにキャッシュが消えるのは、サイトが EmDash 1.7 以降で、Worker の入り口（ふつうは `src/worker.ts`）の default export が `EmDashWorker`、またはそれを継承したクラスのときだけです。
+
+```ts
+export { EmDashWorker as default, PluginBridge } from "@emdash-cms/cloudflare/worker";
+```
+
+リクエストやレスポンスに手を加えるときは、継承して `super.fetch()` を呼びます。
+
+```ts
+import { EmDashWorker, PluginBridge } from "@emdash-cms/cloudflare/worker";
+
+export { PluginBridge };
+
+export default class extends EmDashWorker {
+	async fetch(request: Request): Promise<Response> {
+		const response = await super.fetch(request);
+		// ここでレスポンスに手を加える
+		return response;
+	}
+}
+```
+
+古い書き方（`{ ...handler, scheduled: createScheduledHandler() }` のようなオブジェクトを default export にする形）のままでも、保存と公開はできます。ただし、キャッシュされたページは、キャッシュの期限が切れるまで古いままです。
 
 ## 開発
 

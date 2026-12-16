@@ -2,7 +2,7 @@
 
 An EmDash plugin that copies the newest items of RSS and Atom feeds, such as a YouTube channel or a blog on note, Zenn or Hatena Blog, into a collection on your site, so your theme can show them next to your posts.
 
-Every 30 minutes it reads one of your feeds, the next one each half hour, skips YouTube Shorts unless you turn them on, and saves each new item as an entry, then publishes it. Publishing purges the collection's cache tag, so cached pages pick the item up on the next request. It saves one new item per run and picks up the rest on later runs. If a feed cannot be read (YouTube's feeds sometimes answer 404 for hours or days), nothing changes and the feed is tried again on its next turn. An item you delete in the admin is not saved again.
+Every 30 minutes it reads one of your feeds, the next one each half hour, skips YouTube Shorts unless you turn them on, and saves each new item as an entry, then publishes it. Publishing purges the collection's cache tag, so cached pages pick the item up on the next request (on Cloudflare, see [Cached pages on Cloudflare](#cached-pages-on-cloudflare)). It saves one new item per run and picks up the rest on later runs. If a feed cannot be read (YouTube's feeds sometimes answer 404 for hours or days), nothing changes and the feed is tried again on its next turn. An item you delete in the admin is not saved again.
 
 The plugin only stores the items. How they look on the site is up to your theme: query the collection like any other.
 
@@ -119,6 +119,32 @@ if (Astro.cache?.enabled && !error) Astro.cache.set(cacheHint);
 ```
 
 Checking `error` keeps the page working on a site where the collection does not exist yet.
+
+## Cached pages on Cloudflare
+
+On Cloudflare, a publish from cron purges cached pages only when the site runs EmDash 1.7 or later and the default export of its Worker entry (usually `src/worker.ts`) is `EmDashWorker`, or a class that extends it:
+
+```ts
+export { EmDashWorker as default, PluginBridge } from "@emdash-cms/cloudflare/worker";
+```
+
+To change requests or responses, extend it and call `super.fetch()`:
+
+```ts
+import { EmDashWorker, PluginBridge } from "@emdash-cms/cloudflare/worker";
+
+export { PluginBridge };
+
+export default class extends EmDashWorker {
+	async fetch(request: Request): Promise<Response> {
+		const response = await super.fetch(request);
+		// Change the response here.
+		return response;
+	}
+}
+```
+
+With the older default export, an object such as `{ ...handler, scheduled: createScheduledHandler() }`, the plugin still saves and publishes, but cached pages keep the old content until their cache time runs out.
 
 ## Develop
 
